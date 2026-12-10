@@ -9,6 +9,7 @@ import type { UserPlan, UserPlans, UserPlanStatus } from '../../types/activity';
 import { BrandMark } from '../ui/BrandMark';
 import { colors, shadow } from '../ui/theme';
 import { ActivityImage } from './ActivityImage';
+import { ReviewSheet, type ReviewTarget } from '../reviews/ReviewSheet';
 
 const emptyPlans: UserPlans = { organized: [], participating: [] };
 type Scope = 'organized' | 'participating';
@@ -25,6 +26,7 @@ export function PlansScreen() {
   const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -40,6 +42,8 @@ export function PlansScreen() {
 
   const source = scope === 'organized' ? plans.organized : plans.participating;
   const visible = useMemo(() => source.filter(plan => plan.status === filter), [filter, source]);
+  const toReview = plans.participating.filter(plan => plan.review.canReview && !plan.review.mine).length;
+  const showingFinished = scope === 'participating' && filter === 'completed';
 
   async function perform(plan: UserPlan, action: 'leave' | 'cancel') {
     if (actingId) return;
@@ -80,14 +84,24 @@ export function PlansScreen() {
       </View>
     </View>
 
+    {toReview > 0 && !showingFinished && <Pressable accessibilityRole="button" onPress={() => { setScope('participating'); setFilter('completed'); }}
+      style={({ pressed }) => [styles.reviewBanner, pressed && { opacity: 0.75 }]}>
+      <Text style={styles.reviewBannerStar}>★</Text>
+      <Text style={styles.reviewBannerText}>{toReview === 1 ? 'Tienes 1 actividad por valorar' : `Tienes ${toReview} actividades por valorar`}</Text>
+      <Text style={styles.reviewBannerLink}>Ver ›</Text>
+    </Pressable>}
     {error && <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text></View>}
     <FlatList data={loading ? [] : visible} keyExtractor={plan => `${plan.relation}-${plan.id}`}
       contentContainerStyle={[styles.list, !visible.length && styles.emptyList]} refreshing={refreshing} onRefresh={() => { void load(true); }}
       ListEmptyComponent={loading ? <View style={styles.center}><ActivityIndicator color={colors.ink} /><Text style={styles.emptyText}>Cargando tus planes…</Text></View>
         : <View style={styles.center}><View style={styles.emptyIcon}><Text style={styles.emptyIconText}>□</Text></View><Text style={styles.emptyTitle}>No hay actividades aquí</Text><Text style={styles.emptyText}>{emptyMessage(scope, filter)}</Text>{filter === 'published' && scope === 'organized' && <Pressable accessibilityRole="button" onPress={() => router.push('/publish')} style={styles.primary}><Text style={styles.primaryText}>＋ Crear actividad</Text></Pressable>}</View>}
       renderItem={({ item }) => <PlanCard plan={item} now={clock} busy={actingId === item.id} onOpen={() => router.push(`/activity/${item.id}`)}
-        onChat={() => router.push(`/activity/${item.id}/chat`)} onEdit={() => router.push(`/activity/${item.id}/edit`)} onLeave={() => confirm(item, 'leave')} onCancel={() => confirm(item, 'cancel')} />}
+        onChat={() => router.push(`/activity/${item.id}/chat`)} onEdit={() => router.push(`/activity/${item.id}/edit`)} onLeave={() => confirm(item, 'leave')} onCancel={() => confirm(item, 'cancel')}
+        onReview={() => setReviewTarget({ activityId: item.id, title: item.title, initial: item.review.mine })} />}
     />
+    <ReviewSheet target={reviewTarget} onClose={() => setReviewTarget(null)} onSaved={(activityId, review) => setPlans(current => ({
+      ...current, participating: current.participating.map(plan => plan.id === activityId ? { ...plan, review: { ...plan.review, mine: review } } : plan),
+    }))} />
   </SafeAreaView>;
 }
 
@@ -99,7 +113,7 @@ function FilterButton({ title, active, onPress }: { title: string; active: boole
   return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.filter, active && styles.filterActive]}><Text style={[styles.filterText, active && styles.filterTextActive]}>{title}</Text></Pressable>;
 }
 
-function PlanCard({ plan, now, busy, onOpen, onChat, onEdit, onLeave, onCancel }: { plan: UserPlan; now: number; busy: boolean; onOpen: () => void; onChat: () => void; onEdit: () => void; onLeave: () => void; onCancel: () => void }) {
+function PlanCard({ plan, now, busy, onOpen, onChat, onEdit, onLeave, onCancel, onReview }: { plan: UserPlan; now: number; busy: boolean; onOpen: () => void; onChat: () => void; onEdit: () => void; onLeave: () => void; onCancel: () => void; onReview: () => void }) {
   const published = plan.status === 'published';
   const status = published ? Date.parse(plan.startsAt) <= now ? 'En curso' : 'Próxima' : plan.status === 'completed' ? 'Finalizada' : 'Cancelada';
   return <View style={styles.card}>
@@ -114,6 +128,7 @@ function PlanCard({ plan, now, busy, onOpen, onChat, onEdit, onLeave, onCancel }
       </View>
     </Pressable>
     <View style={styles.actions}>
+      {plan.review.canReview && <Action title={plan.review.mine ? `★ ${plan.review.mine.rating}/5 · Editar` : '★ Valorar'} highlight={!plan.review.mine} disabled={busy} onPress={onReview} />}
       <Action title="Ver detalle" disabled={busy} onPress={onOpen} />
       {plan.chatAvailable && <Action title={plan.unreadCount ? `Chat (${plan.unreadCount})` : plan.chatReadOnly ? 'Ver chat' : 'Chat'} disabled={busy} onPress={onChat} />}
       {published && plan.relation === 'organizer' && <Action title="Editar" disabled={busy} onPress={onEdit} />}
@@ -122,8 +137,8 @@ function PlanCard({ plan, now, busy, onOpen, onChat, onEdit, onLeave, onCancel }
   </View>;
 }
 
-function Action({ title, onPress, disabled, danger = false }: { title: string; onPress: () => void; disabled: boolean; danger?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.action, danger && styles.dangerAction, disabled && styles.disabled]}><Text style={[styles.actionText, danger && styles.dangerText]}>{title}</Text></Pressable>;
+function Action({ title, onPress, disabled, danger = false, highlight = false }: { title: string; onPress: () => void; disabled: boolean; danger?: boolean; highlight?: boolean }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.action, danger && styles.dangerAction, highlight && styles.highlightAction, disabled && styles.disabled]}><Text style={[styles.actionText, danger && styles.dangerText, highlight && styles.highlightText]}>{title}</Text></Pressable>;
 }
 
 function formatDate(value: string) {
@@ -146,4 +161,7 @@ const styles = StyleSheet.create({
   primary: { minHeight: 50, borderRadius: 25, backgroundColor: colors.ink, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', marginTop: 18 }, primaryText: { color: '#FFFFFF', fontWeight: '900' },
   card: { backgroundColor: colors.surface, borderRadius: 22, marginBottom: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E9E5DC', ...shadow }, cardMain: { flexDirection: 'row', alignItems: 'flex-start', padding: 12, gap: 13 }, image: { width: 104, height: 128, borderRadius: 16, backgroundColor: colors.softGreen }, info: { flex: 1 }, cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }, tag: { flex: 1, color: colors.coral, fontSize: 11, fontWeight: '900', textTransform: 'uppercase' }, statusBadge: { borderRadius: 12, backgroundColor: colors.softGreen, paddingHorizontal: 8, paddingVertical: 4 }, cancelledBadge: { backgroundColor: colors.softCoral }, statusText: { color: colors.ink, fontSize: 10, fontWeight: '900' }, cardTitle: { color: colors.text, fontSize: 18, lineHeight: 22, fontWeight: '900', marginTop: 6, marginBottom: 5 }, meta: { color: colors.muted, fontSize: 12, lineHeight: 18 }, people: { color: colors.ink, fontSize: 12, fontWeight: '800', marginTop: 5 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingHorizontal: 12, paddingBottom: 12 }, action: { flexGrow: 1, flexBasis: '30%', minHeight: 40, paddingHorizontal: 8, borderRadius: 12, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center' }, actionText: { color: colors.ink, fontSize: 11, fontWeight: '900', textAlign: 'center' }, dangerAction: { backgroundColor: colors.softCoral }, dangerText: { color: colors.danger }, disabled: { opacity: 0.5 },
+  highlightAction: { backgroundColor: colors.coral }, highlightText: { color: '#FFFFFF' },
+  reviewBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, marginBottom: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.softCoral, borderWidth: 1, borderColor: '#F2D2C8' },
+  reviewBannerStar: { color: colors.coral, fontSize: 18, fontWeight: '900' }, reviewBannerText: { flex: 1, color: colors.ink, fontWeight: '800' }, reviewBannerLink: { color: colors.coral, fontWeight: '900' },
 });

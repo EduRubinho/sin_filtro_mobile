@@ -1,15 +1,17 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandMark } from './BrandMark';
 import { colors } from './theme';
 
-export function FormScreen({ title, subtitle, progress = false, children }: PropsWithChildren<{ title: string; subtitle: string; progress?: boolean }>) {
+/** `leading` se muestra sobre la marca, p. ej. el botón de volver. */
+export function FormScreen({ title, subtitle, progress = false, leading, children }: PropsWithChildren<{ title: string; subtitle: string; progress?: boolean; leading?: ReactNode }>) {
   return (
     <SafeAreaView style={formStyles.safe}>
       <KeyboardAvoidingView style={formStyles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={formStyles.content} keyboardShouldPersistTaps="handled">
           <View style={formStyles.card}>
+            {leading}
             <BrandMark compact />
             {progress ? <View style={formStyles.progress}><View style={formStyles.progressActive} /><View style={formStyles.progressRest} /></View> : <View style={formStyles.brandSpacing} />}
             <Text accessibilityRole="header" style={formStyles.title}>{title}</Text>

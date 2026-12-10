@@ -1,1 +1,1 @@
-export { ProfileScreen as default } from '../../components/auth/ProfileScreen';
+export { MyProfileScreen as default } from '../../components/users/MyProfileScreen';

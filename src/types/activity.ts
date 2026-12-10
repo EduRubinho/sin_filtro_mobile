@@ -37,7 +37,12 @@ export interface UserPlan {
   chatAvailable: boolean;
   chatReadOnly: boolean;
   unreadCount: number;
+  review: PlanReview;
 }
+
+export interface MyReview { rating: number; comment: string | null }
+/** canReview: asistencia validada a una actividad finalizada de otro organizador. */
+export interface PlanReview { canReview: boolean; mine: MyReview | null }
 
 export interface UserPlans {
   organized: UserPlan[];
@@ -49,5 +54,10 @@ export interface ActivityImage { id: string; url: string; thumbUrl: string; widt
 export interface OrganizerReview {
   activityId: string; activityTitle: string; rating: number; comment: string | null; createdAt: string;
   reviewer: { id: string; displayName: string };
+}
+/** Actividad a la que asististe y cuyo organizador aún no valoraste. */
+export interface PendingReview {
+  activityId: string; title: string; thumbUrl: string | null; endsAt: string;
+  organizer: { id: string; displayName: string };
 }
 export interface ReviewPage { summary: { average: number | null; count: number }; reviews: OrganizerReview[]; hasMore: boolean }

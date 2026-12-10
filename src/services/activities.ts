@@ -1,5 +1,5 @@
 import { request, ApiError, getBaseUrl } from './api.ts';
-import type { ActivityImage, ActivityParticipant, MapActivity, MapActivities, MapQuery, OrganizerReview, UserPlan, UserPlans } from '../types/activity.ts';
+import type { ActivityImage, ActivityParticipant, MapActivity, MapActivities, MapQuery, OrganizerReview, PendingReview, UserPlan, UserPlans } from '../types/activity.ts';
 import type { ActivityDetail, EventStatus, PublishActivityInput } from '../types/event.ts';
 
 
@@ -45,7 +45,20 @@ function isUserPlan(value: unknown): value is UserPlan {
     typeof plan.participantCount === 'number' && Number.isInteger(plan.participantCount) && plan.participantCount >= 0 &&
     typeof plan.relation === 'string' && ['organizer', 'participant'].includes(plan.relation) &&
     typeof plan.chatAvailable === 'boolean' && typeof plan.chatReadOnly === 'boolean' &&
-    typeof plan.unreadCount === 'number' && Number.isInteger(plan.unreadCount) && plan.unreadCount >= 0;
+    typeof plan.unreadCount === 'number' && Number.isInteger(plan.unreadCount) && plan.unreadCount >= 0 &&
+    (plan.review === undefined || isPlanReview(plan.review));
+}
+
+function isMyReview(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const mine = value as Record<string, unknown>;
+  return isRating(mine.rating) && (mine.comment === null || typeof mine.comment === 'string');
+}
+
+function isPlanReview(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const review = value as Record<string, unknown>;
+  return typeof review.canReview === 'boolean' && (review.mine === null || isMyReview(review.mine));
 }
 
 function isParticipant(value: unknown): value is ActivityParticipant {
@@ -90,6 +103,15 @@ function isActivityDetail(value: unknown): value is ActivityDetail {
     typeof activity.participantCount === 'number' && Number.isInteger(activity.participantCount) && activity.participantCount === activity.participants.length &&
     (activity.availableSpots === null || typeof activity.availableSpots === 'number' && Number.isInteger(activity.availableSpots) && activity.availableSpots >= 0) &&
     !!viewer && typeof viewer.isOrganizer === 'boolean' && typeof viewer.isJoined === 'boolean';
+}
+
+export function isPendingReview(value: unknown): value is PendingReview {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  const organizer = v.organizer as Record<string, unknown> | undefined;
+  return isId(v.activityId) && typeof v.title === 'string' && (v.thumbUrl === null || isImagePath(v.thumbUrl)) &&
+    typeof v.endsAt === 'string' && Number.isFinite(Date.parse(v.endsAt)) &&
+    !!organizer && isId(organizer.id) && typeof organizer.displayName === 'string';
 }
 
 function isRating(value: unknown): value is number { return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 5; }
@@ -149,7 +171,9 @@ export async function getMyPlans(token: string): Promise<UserPlans> {
     plans.organized.some(plan => plan.relation !== 'organizer') || plans.participating.some(plan => plan.relation !== 'participant')) {
     throw new ApiError('SERVER', 'El servidor devolvió planes inválidos.');
   }
-  return { organized: plans.organized, participating: plans.participating };
+  // Un backend anterior no envía `review`: se trata como «sin valoración disponible» en lugar de romper Planes.
+  const withReview = (plan: UserPlan): UserPlan => plan.review ? plan : { ...plan, review: { canReview: false, mine: null } };
+  return { organized: plans.organized.map(withReview), participating: plans.participating.map(withReview) };
 }
 
 export async function publishActivity(token: string, input: PublishActivityInput): Promise<string> {
@@ -235,4 +259,13 @@ export async function reviewOrganizer(token: string, activityId: string, rating:
   const data = await request(`${activityPath(activityId)}/review`, { token, method: 'PUT', body: { rating, comment: comment.trim() || null } });
   if (!data || typeof data !== 'object' || !('review' in data) || !isReview(data.review)) throw new ApiError('SERVER', 'El servidor no confirmó la valoración.');
   return data.review;
+}
+
+/** Actividades finalizadas a las que asististe y cuyo organizador aún no valoraste. */
+export async function getPendingReviews(token: string): Promise<PendingReview[]> {
+  const data = await request('/reviews/pending', { token });
+  if (!data || typeof data !== 'object' || !('pending' in data) || !Array.isArray(data.pending) || !data.pending.every(isPendingReview)) {
+    throw new ApiError('SERVER', 'El servidor devolvió valoraciones pendientes inválidas.');
+  }
+  return data.pending;
 }

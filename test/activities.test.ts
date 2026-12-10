@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
-import { activityImageSource, cancelActivity, getActivity, getActivityParticipants, getMapActivities, getMyPlans, joinActivity, leaveActivity, publishActivity, reviewOrganizer, updateActivity } from '../src/services/activities.ts';
+import { activityImageSource, cancelActivity, getActivity, getActivityParticipants, getMapActivities, getMyPlans, getPendingReviews, joinActivity, leaveActivity, publishActivity, reviewOrganizer, updateActivity } from '../src/services/activities.ts';
 import { getOrganizerReviews } from '../src/services/profiles.ts';
 import { formatPrice } from '../src/utils/format.ts';
 const original = process.env.EXPO_PUBLIC_API_URL;
@@ -85,14 +85,33 @@ test('detalle y participación usan rutas del usuario y validan sus respuestas',
 test('mis planes separa actividades organizadas y participadas', async () => {
   const organized = { id: '8', title: 'Café', locationName: 'Centro', thumbUrl: null, startsAt: '2027-02-01T12:00:00Z',
     endsAt: '2027-02-01T14:00:00Z', status: 'published', capacity: 6, participantCount: 2, relation: 'organizer',
-    chatAvailable: true, chatReadOnly: false, unreadCount: 3 };
-  const participating = { ...organized, id: '9', title: 'Arte', status: 'completed', relation: 'participant', chatReadOnly: true };
+    chatAvailable: true, chatReadOnly: false, unreadCount: 3, review: { canReview: false, mine: null } };
+  const participating = { ...organized, id: '9', title: 'Arte', status: 'completed', relation: 'participant', chatReadOnly: true,
+    review: { canReview: true, mine: { rating: 4, comment: null } } };
   let url = '';
   mock.method(globalThis, 'fetch', async (value: unknown) => { url = String(value); return Response.json({ organized: [organized], participating: [participating] }); });
   assert.deepEqual(await getMyPlans('token'), { organized: [organized], participating: [participating] });
   assert.equal(url, 'https://api.example.com/activities/mine');
   mock.method(globalThis, 'fetch', async () => Response.json({ organized: [{ ...organized, relation: 'participant' }], participating: [] }));
   await assert.rejects(getMyPlans('token'), { code: 'SERVER' });
+  for (const review of [null, { canReview: true, mine: { rating: 7, comment: null } }]) {
+    mock.method(globalThis, 'fetch', async () => Response.json({ organized: [{ ...organized, review }], participating: [] }));
+    await assert.rejects(getMyPlans('token'), { code: 'SERVER' });
+  }
+  // Backend anterior sin `review`: Planes sigue funcionando, sin opción de valorar.
+  const { review: _omitted, ...legacy } = organized;
+  mock.method(globalThis, 'fetch', async () => Response.json({ organized: [legacy], participating: [] }));
+  assert.deepEqual((await getMyPlans('token')).organized[0].review, { canReview: false, mine: null });
+});
+
+test('valoraciones pendientes usan la sesión y validan la respuesta', async () => {
+  const item = { activityId: '9', title: 'Arte', thumbUrl: null, endsAt: '2027-02-01T14:00:00Z', organizer: { id: '2', displayName: 'Edu' } };
+  let url = '';
+  mock.method(globalThis, 'fetch', async (value: unknown) => { url = String(value); return Response.json({ pending: [item] }); });
+  assert.deepEqual(await getPendingReviews('token'), [item]);
+  assert.equal(url, 'https://api.example.com/reviews/pending');
+  mock.method(globalThis, 'fetch', async () => Response.json({ pending: [{ ...item, organizer: null }] }));
+  await assert.rejects(getPendingReviews('token'), { code: 'SERVER' });
 });
 
 test('reseñas: el asistente envía 0 a 5 estrellas y el perfil recibe promedio y cantidad', async () => {
