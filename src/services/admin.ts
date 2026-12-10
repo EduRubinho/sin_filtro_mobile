@@ -5,14 +5,12 @@ import type { EventInput, EventRecord } from '../types/event.ts';
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const id = (v: unknown): v is string => typeof v === 'string' && /^[1-9][0-9]*$/.test(v);
 const date = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v));
-const nullableText = (v: unknown) => v === null || typeof v === 'string';
 function isAdminUser(v: unknown): v is AdminUser {
   return isUser(v) && v.role === 'user' && object(v) && ['active', 'suspended', 'deleted'].includes(v.status as string) && date(v.createdAt);
 }
 function isEvent(v: unknown): v is EventRecord {
-  return object(v) && id(v.id) && id(v.organizerId) && id(v.categoryId) &&
-    ['title', 'description', 'locationName', 'timeZone', 'currency'].every(key => typeof v[key] === 'string') &&
-    nullableText(v.address) && nullableText(v.meetingDetails) &&
+  return object(v) && id(v.id) && id(v.organizerId) &&
+    ['title', 'description', 'locationName', 'timeZone'].every(key => typeof v[key] === 'string') &&
     typeof v.latitude === 'number' && Number.isFinite(v.latitude) && Math.abs(v.latitude) <= 90 &&
     typeof v.longitude === 'number' && Number.isFinite(v.longitude) && Math.abs(v.longitude) <= 180 &&
     typeof v.price === 'number' && Number.isFinite(v.price) && v.price >= 0 &&

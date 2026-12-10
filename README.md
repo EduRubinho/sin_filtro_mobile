@@ -77,7 +77,7 @@ Flujo protegido según el rol devuelto por el backend:
 - `/`: distribuye a la ruta correcta según la sesión, rol y estado del perfil.
 - `/login`: mismo login para usuarios y administradores, sin selector de rol.
 - `/register`: correo, contraseña de 8 a 64 caracteres y confirmación. Crea exclusivamente usuarios normales.
-- `/onboarding`: nombre, biografía opcional y al menos dos intereses; guarda el perfil antes de entrar al mapa.
+- `/onboarding`: nombre y biografía opcional; guarda el perfil antes de entrar al mapa.
 - `/map`, `/plans`, `/publish`, `/activity/:id`, `/activity/:id/chat` y `/profile`: usuarios con perfil completo. Al entrar al mapa se solicita una lectura GPS y se centra la vista; si no está disponible, se usa Tacna como respaldo. El usuario publica una actividad, consulta su detalle y participantes, se une o se retira. «Mis planes» separa organizadas y participadas, muestra no leídos y abre el chat temporal. Si es organizador puede editarla o cancelarla. «Mi ubicación» vuelve a solicitar la lectura, sin seguimiento continuo.
 - `/admin`: panel de administración con secciones Usuarios y Eventos; listados paginados, detalle, creación, edición, eliminación con confirmación y cierre de sesión. Asignar el rol desde el [backend](../backend/README.md#cuentas-y-roles).
 
@@ -94,7 +94,7 @@ Solo se versiona `.env.example`, con valores de referencia. `.env` y sus variant
 Después del login, una cuenta `admin` entra directamente al panel. Requiere el backend con los endpoints administrativos `/users` y `/events` actualizados.
 
 - Usuarios: solo cuentas `user`; permite crear correo/contraseña, consultar perfil, editar correo/contraseña y eliminar. No modifica roles ni perfiles desde este CRUD.
-- Eventos: permite consultar y gestionar los eventos de usuarios. Al crear se selecciona un organizador activo y una categoría; el administrador no se inscribe ni se convierte en organizador. La ubicación se confirma en un mapa completo y el horario usa selectores nativos de calendario y hora.
+- Eventos: permite consultar y gestionar los eventos de usuarios. Al crear se selecciona un organizador activo (las actividades ya no tienen categoría, dirección, punto de encuentro ni moneda: el precio es en soles); el administrador no se inscribe ni se convierte en organizador. La ubicación se confirma en un mapa completo y el horario usa selectores nativos de calendario y hora.
 - Los listados muestran 20 registros por página. Los errores y restricciones del backend aparecen en pantalla; borrar un evento conserva su historial y borrar un usuario con relaciones puede ser rechazado.
 
 La participación de usuarios utiliza rutas independientes del CRUD administrativo. Ver [contrato y ejemplos de la API](../backend/README.md#api).
@@ -121,4 +121,21 @@ Las imágenes de álbumes se descargan con `fetch` y Bearer antes de mostrarse. 
 
 El detalle resume cuatro participantes y permite abrir `activity/[id]/participants`: lista virtualizada con búsqueda por nombre, filtros de asistencia y actualización al deslizar. Los estados individuales se consultan solo para organizador e inscritos; el organizador se muestra separado y no ocupa cupo. La privacidad del álbum aparece bajo el título y no se puede modificar.
 
-`UserIdentity` centraliza avatar/nombre y navegación a `/users/:id` en detalle, participantes y chat. El perfil se consulta al abrirlo mediante `GET /profiles/:id`; muestra nombre, biografía e intereses. No consulta la API por cada avatar.
+`UserIdentity` centraliza avatar/nombre y navegación a `/users/:id` en detalle, participantes y chat. El perfil se consulta al abrirlo mediante `GET /profiles/:id`; muestra nombre, biografía, valoración promedio y reseñas como organizador. No consulta la API por cada avatar.
+
+## APK de prueba conectado a Render
+
+`eas.json` define `preview`: APK instalable sin Expo Go ni Metro y API HTTPS de Render.
+`app.config.js` incorpora `GOOGLE_MAPS_ANDROID_API_KEY` al plugin de mapas Android.
+`.easignore` excluye archivos .env y carpetas nativas generadas; Expo las genera en la nube.
+
+1. Desde mobile: `npx eas-cli@latest login` y `npx eas-cli@latest init` para vincular el proyecto.
+2. En Expo, entorno `preview`, crear `GOOGLE_MAPS_ANDROID_API_KEY` con visibilidad Sensitive.
+3. Habilitar Maps SDK for Android en Google Cloud. Restringir la clave a ese SDK y a
+   `com.edusito.sinfiltro` con el SHA-1 del certificado de firma de Expo (no el debug local).
+   Consultar/generar credenciales con `npx eas-cli@latest credentials --platform android`.
+4. Compilar: `npx eas-cli@latest build --platform android --profile preview`.
+5. Descargar el APK e instalarlo en Android. Probar mapa, login, chat y fotos.
+
+La clave de mapas se incorpora al APK: sus restricciones son necesarias. Nunca configurar
+claves de Supabase ni ATTENDANCE_PIN_SECRET en mobile. iOS conserva Apple Maps.

@@ -1,10 +1,18 @@
 export interface MapActivity {
   phase: 'upcoming' | 'ongoing' | 'finished';
-  id: string; title: string; description: string; locationName: string; categoryName: string;
+  id: string; title: string; description: string; locationName: string;
   latitude: number; longitude: number; startsAt: string; endsAt: string; timeZone: string;
-  price: number; currency: string; distanceMeters: number;
+  /** Siempre en soles (PEN); 0 = Gratis. */
+  price: number; distanceMeters: number;
+  /** Ruta de la miniatura pública de la imagen principal, o null para la imagen de respaldo. */
+  thumbUrl: string | null;
 }
 export interface MapActivities { activities: MapActivity[]; hasMore: boolean }
+export interface MapBounds { south: number; west: number; north: number; east: number }
+/** Activas: área visible del mapa. Finalizadas: centro y radio elegidos. */
+export type MapQuery =
+  | { phase: 'active'; bounds: MapBounds }
+  | { phase: 'finished'; latitude: number; longitude: number; radiusMeters: number };
 
 export interface ActivityParticipant {
   id: string;
@@ -19,7 +27,7 @@ export interface UserPlan {
   id: string;
   title: string;
   locationName: string;
-  categoryName: string;
+  thumbUrl: string | null;
   startsAt: string;
   endsAt: string;
   status: UserPlanStatus;
@@ -35,3 +43,11 @@ export interface UserPlans {
   organized: UserPlan[];
   participating: UserPlan[];
 }
+
+export interface ActivityImage { id: string; url: string; thumbUrl: string; width: number; height: number }
+
+export interface OrganizerReview {
+  activityId: string; activityTitle: string; rating: number; comment: string | null; createdAt: string;
+  reviewer: { id: string; displayName: string };
+}
+export interface ReviewPage { summary: { average: number | null; count: number }; reviews: OrganizerReview[]; hasMore: boolean }

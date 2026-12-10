@@ -1,11 +1,11 @@
 import { UserIdentity } from '../users/UserIdentity';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useActivityChat } from '../../hooks/useActivityChat';
 import { useAuth } from '../../hooks/useAuth';
 import type { ChatMessage } from '../../types/chat';
+import { BackButton } from '../ui/BackButton';
 import { colors } from '../ui/theme';
 
 export function ActivityChatScreen({ activityId }: { activityId: string }) {
@@ -22,7 +22,7 @@ export function ActivityChatScreen({ activityId }: { activityId: string }) {
   return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={() => router.back()} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable>
+        <BackButton style={styles.back} />
         <View style={styles.heading}><Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{chat?.activityTitle || 'Chat de la actividad'}</Text><View style={styles.connection}><View style={[styles.dot, connected && styles.dotOnline]} /><Text style={styles.connectionText}>{connected ? 'En tiempo real' : 'Conectando…'}</Text></View></View>
       </View>
       {chat?.readOnly && <View style={styles.readOnly}><Text style={styles.readOnlyText}>Este encuentro terminó. El chat está disponible solo para lectura temporalmente.</Text></View>}
@@ -61,7 +61,7 @@ function MessageBubble({ message, own }: { message: ChatMessage; own: boolean })
 function hasNoMessages(loading: boolean, messages: ChatMessage[]) { return !loading && messages.length === 0; }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 }, screen: { flex: 1, backgroundColor: colors.background }, header: { minHeight: 72, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface }, back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, backText: { color: colors.ink, fontSize: 38, lineHeight: 39, marginTop: -4 }, heading: { flex: 1, paddingRight: 20 }, title: { color: colors.ink, fontSize: 18, fontWeight: '900' }, connection: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#B7BDB9' }, dotOnline: { backgroundColor: '#38A169' }, connectionText: { color: colors.muted, fontSize: 11 },
+  fill: { flex: 1 }, screen: { flex: 1, backgroundColor: colors.background }, header: { minHeight: 72, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface }, back: { marginRight: 12 }, heading: { flex: 1, paddingRight: 20 }, title: { color: colors.ink, fontSize: 18, fontWeight: '900' }, connection: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#B7BDB9' }, dotOnline: { backgroundColor: '#38A169' }, connectionText: { color: colors.muted, fontSize: 11 },
   readOnly: { paddingHorizontal: 18, paddingVertical: 10, backgroundColor: colors.softCoral }, readOnlyText: { color: colors.danger, textAlign: 'center', fontSize: 12, lineHeight: 17, fontWeight: '700' }, errorBox: { padding: 9, backgroundColor: '#FFF0ED' }, error: { color: colors.danger, textAlign: 'center', fontSize: 12 },
   list: { paddingHorizontal: 14, paddingVertical: 16 }, loading: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: colors.background }, empty: { flex: 1, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center' }, emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: '900' }, emptyText: { color: colors.muted, textAlign: 'center', lineHeight: 20, marginTop: 6 },
   messageRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginVertical: 5 }, ownRow: { justifyContent: 'flex-start', flexDirection: 'row-reverse' }, avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.softCoral, alignItems: 'center', justifyContent: 'center' }, avatarText: { color: colors.coral, fontSize: 12, fontWeight: '900' }, bubble: { maxWidth: '78%', backgroundColor: colors.surface, borderRadius: 18, borderBottomLeftRadius: 5, paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: colors.border }, ownBubble: { backgroundColor: colors.ink, borderColor: colors.ink, borderBottomLeftRadius: 18, borderBottomRightRadius: 5 }, senderRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 }, sender: { color: colors.coral, fontSize: 11, fontWeight: '900' }, organizer: { color: colors.ink, fontSize: 8, fontWeight: '900', backgroundColor: colors.softGreen, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 }, body: { color: colors.text, fontSize: 15, lineHeight: 20 }, ownBody: { color: '#FFFFFF' }, time: { color: colors.muted, fontSize: 9, textAlign: 'right', marginTop: 4 }, ownTime: { color: '#D8E3DF' },

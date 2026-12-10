@@ -1,15 +1,16 @@
 import { AlbumImage } from './AlbumImage';
 import { useCallback, useRef, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { ActivityIndicator, Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Picker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useAuth } from '../../hooks/useAuth';
 import { deletePhoto, editPhoto, getAlbum, uploadPhoto } from '../../services/albums';
 import { ApiError } from '../../services/api';
-import type { AlbumDetail, AlbumPhoto } from '../../types/album';
+import type { AlbumDetail } from '../../types/album';
 import { Button } from '../ui/Button';
+import { BackButton } from '../ui/BackButton';
 import { colors } from '../ui/theme';
 interface Pending { key:string; uri:string; caption:string; status:'pending'|'uploading'|'failed'|'done'; progress:number; photoId?:string; error?:string }
 export function AlbumScreen({activityId}:{activityId:string}) {
@@ -17,7 +18,12 @@ export function AlbumScreen({activityId}:{activityId:string}) {
  const [gridWidth,setGridWidth]=useState(0);
  const tileSize=Math.max(1,Math.floor((gridWidth-16)/3));
  const [detail,setDetail]=useState<AlbumDetail|null>(null);const [error,setError]=useState('');const [busy,setBusy]=useState(false);
- const [queue,setQueue]=useState<Pending[]>([]);const [selected,setSelected]=useState<AlbumPhoto|null>(null);const [caption,setCaption]=useState('');
+ const [queue,setQueue]=useState<Pending[]>([]);const [viewer,setViewer]=useState<number|null>(null);const [caption,setCaption]=useState('');
+ const {width}=useWindowDimensions();const slide=width-40;
+ const selected=viewer===null?null:detail?.photos[viewer]??null;
+ const setSelected=(value:null)=>setViewer(value);
+ /** Abre el carrusel en una foto; la descripción editable sigue a la foto visible. */
+ const open=(index:number)=>{setViewer(index);setCaption(detail?.photos[index]?.caption??'');};
  const active=useRef(false);const locked=useRef(false);const abort=useRef<(()=>void)|null>(null);
  const fail=useCallback((e:unknown)=>{if(e instanceof ApiError&&e.code==='UNAUTHORIZED')expireSession();if(active.current){setError(e instanceof Error?e.message:'No se pudo completar la operación.');if(e instanceof ApiError&&['UNAUTHORIZED','FORBIDDEN','NOT_FOUND'].includes(e.code)){setDetail(null);setSelected(null);}}},[expireSession]);
  const load=useCallback(async(before?:string)=>{const data=await getAlbum(token,activityId,before);if(active.current)setDetail(old=>before&&old?{...data,photos:[...old.photos,...data.photos.filter(p=>!old.photos.some(v=>v.id===p.id))]}:data);},[token,activityId]);
@@ -53,16 +59,22 @@ export function AlbumScreen({activityId}:{activityId:string}) {
  });}
  const own=selected?.uploadedBy===session?.user.id;
  return <SafeAreaView style={s.screen}><ScrollView removeClippedSubviews={false} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-  <Button title={selected?'‹ Volver al álbum':'‹ Volver'} variant="secondary" disabled={busy} onPress={()=>selected?setSelected(null):router.back()}/>
+  <View style={s.top}><BackButton label={selected?'Volver al álbum':'Volver'} disabled={busy} onPress={selected?()=>setSelected(null):undefined}/>{selected&&detail&&<Text style={s.counter}>{(viewer??0)+1} / {detail.photos.length}{detail.nextCursor?'+':''}</Text>}</View>
   {error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}
   {!detail&&!error&&<ActivityIndicator color={colors.ink}/>}
   {!detail&&error&&<Button title="Reintentar" onPress={()=>{void run(load);}}/>}
   {detail&&<><Text style={s.title}>{detail.album.title}</Text><Text style={s.note}>{detail.album.visibility==='private'?'Álbum privado · Solo asistentes validados':'Álbum público'} · {detail.album.photoCount} fotos</Text>
    {selected?<>
-    <AlbumImage token={token} photoId={selected.id} fit="contain" style={s.full}/>
+    <FlatList horizontal pagingEnabled data={detail.photos} keyExtractor={photo=>photo.id} initialScrollIndex={viewer??0}
+     getItemLayout={(_,index)=>({length:slide,offset:slide*index,index})} showsHorizontalScrollIndicator={false} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2}
+     style={{width:slide}} scrollEnabled={!busy}
+     onMomentumScrollEnd={event=>{const index=Math.round(event.nativeEvent.contentOffset.x/slide);if(index!==viewer)open(index);}}
+     onEndReached={()=>{if(detail.nextCursor&&!busy)void run(()=>load(detail.nextCursor??undefined));}} onEndReachedThreshold={0.6}
+     renderItem={({item})=><AlbumImage token={token} photoId={item.id} fit="contain" style={[s.full,{width:slide}]}/>}/>
+    <Text style={s.note}>Desliza para ver las demás fotos.</Text>
     <Text style={s.note}>{new Date(selected.createdAt).toLocaleString('es-PE')} · {(selected.sizeBytes/1024).toFixed(0)} KB</Text>
     {own?<><TextInput style={s.input} value={caption} onChangeText={setCaption} maxLength={500} multiline placeholder="Descripción opcional" editable={!busy}/>
-      <Button title="Guardar descripción" disabled={busy||!detail.album.canUpload} onPress={()=>{void run(async()=>{await editPhoto(token,selected.id,caption);setSelected({...selected,caption});await load();});}}/>
+      <Button title="Guardar descripción" disabled={busy||!detail.album.canUpload} onPress={()=>{void run(async()=>{await editPhoto(token,selected.id,caption);setDetail(old=>old&&{...old,photos:old.photos.map(p=>p.id===selected.id?{...p,caption}:p)});});}}/>
       <Button title="Eliminar mi foto" variant="secondary" disabled={busy} onPress={()=>Alert.alert('Eliminar foto','Se quitará del álbum y del almacenamiento.',[{text:'Cancelar',style:'cancel'},{text:'Eliminar',style:'destructive',onPress:()=>{void run(async()=>{await deletePhoto(token,selected.id);setSelected(null);await load();});}}])}/>
     </>:<Text style={s.note}>{selected.caption||'Sin descripción'}</Text>}
    </>:<>
@@ -77,7 +89,7 @@ export function AlbumScreen({activityId}:{activityId:string}) {
       </View></View>)}
       {queue.some(p=>p.status!=='done')&&<Button title={busy?'Subiendo…':'Subir / reintentar pendientes'} disabled={busy} onPress={()=>{void send();}}/>}
     </>:<Text style={s.note}>Puedes ver las fotos. Subir requiere asistencia validada durante el encuentro.</Text>}
-    <View style={s.grid} onLayout={event=>setGridWidth(event.nativeEvent.layout.width)}>{gridWidth>0&&detail.photos.map(photo=><Pressable key={photo.id} accessibilityRole="button" accessibilityLabel="Abrir foto" style={[s.tile,{width:tileSize,height:tileSize}]} onPress={()=>{setSelected(photo);setCaption(photo.caption??'');}}><AlbumImage token={token} photoId={photo.id} style={{width:tileSize,height:tileSize}}/></Pressable>)}</View>
+    <View style={s.grid} onLayout={event=>setGridWidth(event.nativeEvent.layout.width)}>{gridWidth>0&&detail.photos.map(photo=><Pressable key={photo.id} accessibilityRole="button" accessibilityLabel="Abrir foto" style={[s.tile,{width:tileSize,height:tileSize}]} onPress={()=>open(detail.photos.indexOf(photo))}><AlbumImage token={token} photoId={photo.id} style={{width:tileSize,height:tileSize}}/></Pressable>)}</View>
     {!detail.photos.length&&<Text style={s.empty}>Aún no hay fotos en este álbum.</Text>}
     {detail.nextCursor&&<Button title="Ver más fotos" disabled={busy} onPress={()=>{void run(()=>load(detail.nextCursor??undefined));}}/>}
     <Button title="Actualizar álbum" variant="secondary" disabled={busy} onPress={()=>{void run(load);}}/>
@@ -85,4 +97,4 @@ export function AlbumScreen({activityId}:{activityId:string}) {
   </>}
  </ScrollView></SafeAreaView>;
 }
-const s=StyleSheet.create({screen:{flex:1,backgroundColor:colors.background},content:{padding:20,gap:14},title:{fontSize:30,fontWeight:'900',color:colors.ink},note:{color:colors.muted,lineHeight:21},error:{color:colors.danger,lineHeight:20},grid:{flexDirection:'row',flexWrap:'wrap',gap:8},tile:{borderRadius:12,overflow:'hidden',backgroundColor:colors.softGreen},full:{width:'100%',height:360,backgroundColor:colors.softGreen,borderRadius:18},pending:{flexDirection:'row',gap:12,padding:12,backgroundColor:colors.surface,borderRadius:16},preview:{width:85,height:100,borderRadius:10},pendingCopy:{flex:1,gap:6},input:{borderWidth:1,borderColor:colors.border,borderRadius:12,padding:12,color:colors.text,backgroundColor:colors.surface,minHeight:48},link:{color:colors.coral,fontWeight:'700'},empty:{textAlign:'center',color:colors.muted,paddingVertical:32}});
+const s=StyleSheet.create({top:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},counter:{color:colors.ink,fontWeight:'800'},screen:{flex:1,backgroundColor:colors.background},content:{padding:20,gap:14},title:{fontSize:30,fontWeight:'900',color:colors.ink},note:{color:colors.muted,lineHeight:21},error:{color:colors.danger,lineHeight:20},grid:{flexDirection:'row',flexWrap:'wrap',gap:8},tile:{borderRadius:12,overflow:'hidden',backgroundColor:colors.softGreen},full:{width:'100%',height:360,backgroundColor:colors.softGreen,borderRadius:18},pending:{flexDirection:'row',gap:12,padding:12,backgroundColor:colors.surface,borderRadius:16},preview:{width:85,height:100,borderRadius:10},pendingCopy:{flex:1,gap:6},input:{borderWidth:1,borderColor:colors.border,borderRadius:12,padding:12,color:colors.text,backgroundColor:colors.surface,minHeight:48},link:{color:colors.coral,fontWeight:'700'},empty:{textAlign:'center',color:colors.muted,paddingVertical:32}});

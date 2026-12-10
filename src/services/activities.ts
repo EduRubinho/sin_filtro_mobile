@@ -1,13 +1,30 @@
-import { request, ApiError } from './api.ts';
-import type { ActivityParticipant, MapActivity, MapActivities, UserPlan, UserPlans } from '../types/activity.ts';
+import { request, ApiError, getBaseUrl } from './api.ts';
+import type { ActivityImage, ActivityParticipant, MapActivity, MapActivities, MapQuery, OrganizerReview, UserPlan, UserPlans } from '../types/activity.ts';
 import type { ActivityDetail, EventStatus, PublishActivityInput } from '../types/event.ts';
 
+
+const isId = (value: unknown): value is string => typeof value === 'string' && /^[1-9][0-9]*$/.test(value);
+const IMAGE_PATH = /^\/activity-images\/[a-f0-9-]{36}\.jpg$/;
+const isImagePath = (value: unknown): value is string => typeof value === 'string' && IMAGE_PATH.test(value);
+
+/** URL absoluta de una imagen pública de presentación; la clave es inmutable y se puede cachear. */
+export function activityImageSource(path: string) {
+  return { uri: `${getBaseUrl()}${path}`, cache: 'force-cache' as const };
+}
+
+function isActivityImage(value: unknown): value is ActivityImage {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return isId(v.id) && isImagePath(v.url) && isImagePath(v.thumbUrl) &&
+    [v.width, v.height].every(n => typeof n === 'number' && Number.isInteger(n) && n > 0);
+}
 
 function isActivity(value: unknown): value is MapActivity {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
   return ['upcoming', 'ongoing', 'finished'].includes(v.phase as string) && typeof v.id === 'string' && /^[1-9][0-9]*$/.test(v.id) &&
-    ['title', 'description', 'locationName', 'categoryName', 'timeZone', 'currency'].every(key => typeof v[key] === 'string') &&
+    ['title', 'description', 'locationName', 'timeZone'].every(key => typeof v[key] === 'string') &&
+    (v.thumbUrl === null || isImagePath(v.thumbUrl)) &&
     typeof v.latitude === 'number' && Number.isFinite(v.latitude) && Math.abs(v.latitude) <= 90 &&
     typeof v.longitude === 'number' && Number.isFinite(v.longitude) && Math.abs(v.longitude) <= 180 &&
     typeof v.price === 'number' && Number.isFinite(v.price) && v.price >= 0 &&
@@ -20,7 +37,7 @@ function isUserPlan(value: unknown): value is UserPlan {
   if (!value || typeof value !== 'object') return false;
   const plan = value as Record<string, unknown>;
   return typeof plan.id === 'string' && /^[1-9][0-9]*$/.test(plan.id) &&
-    ['title', 'locationName', 'categoryName'].every(key => typeof plan[key] === 'string') &&
+    ['title', 'locationName'].every(key => typeof plan[key] === 'string') && (plan.thumbUrl === null || isImagePath(plan.thumbUrl)) &&
     typeof plan.startsAt === 'string' && Number.isFinite(Date.parse(plan.startsAt)) &&
     typeof plan.endsAt === 'string' && Number.isFinite(Date.parse(plan.endsAt)) && Date.parse(plan.endsAt) > Date.parse(plan.startsAt) &&
     typeof plan.status === 'string' && ['published', 'cancelled', 'completed'].includes(plan.status) &&
@@ -46,12 +63,18 @@ function isActivityDetail(value: unknown): value is ActivityDetail {
   const viewer = activity.viewer as Record<string, unknown> | undefined;
   const statuses: EventStatus[] = ['draft', 'published', 'cancelled', 'completed'];
   const album = activity.album as Record<string, unknown> | undefined;
-  return !!album && ['enabled', 'canView', 'canUpload'].every(key => typeof album[key] === 'boolean') &&
+  const chat = activity.chat as Record<string, unknown> | undefined;
+  const review = activity.review as Record<string, unknown> | undefined;
+  const mine = review?.mine as Record<string, unknown> | null | undefined;
+  return !!album && Array.isArray(activity.images) && activity.images.every(isActivityImage) &&
+    !!chat && typeof chat.available === 'boolean' && typeof chat.readOnly === 'boolean' &&
+    typeof chat.unreadCount === 'number' && Number.isInteger(chat.unreadCount) && chat.unreadCount >= 0 &&
+    !!review && typeof review.canReview === 'boolean' &&
+    (mine === null || (!!mine && isRating(mine.rating) && (mine.comment === null || typeof mine.comment === 'string'))) &&
+    !!album && ['enabled', 'canView', 'canUpload'].every(key => typeof album[key] === 'boolean') &&
     ['private', 'public'].includes(activity.albumVisibility as string) && typeof activity.id === 'string' && /^[1-9][0-9]*$/.test(activity.id) &&
-    typeof activity.organizerId === 'string' && typeof activity.categoryId === 'string' &&
-    ['title', 'description', 'locationName', 'timeZone', 'currency', 'categoryName'].every(key => typeof activity[key] === 'string') &&
-    (activity.address === null || typeof activity.address === 'string') &&
-    (activity.meetingDetails === null || typeof activity.meetingDetails === 'string') &&
+    typeof activity.organizerId === 'string' &&
+    ['title', 'description', 'locationName', 'timeZone'].every(key => typeof activity[key] === 'string') &&
     typeof activity.latitude === 'number' && Number.isFinite(activity.latitude) && Math.abs(activity.latitude) <= 90 &&
     typeof activity.longitude === 'number' && Number.isFinite(activity.longitude) && Math.abs(activity.longitude) <= 180 &&
     typeof activity.price === 'number' && Number.isFinite(activity.price) && activity.price >= 0 &&
@@ -69,6 +92,17 @@ function isActivityDetail(value: unknown): value is ActivityDetail {
     !!viewer && typeof viewer.isOrganizer === 'boolean' && typeof viewer.isJoined === 'boolean';
 }
 
+function isRating(value: unknown): value is number { return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 5; }
+
+export function isReview(value: unknown): value is OrganizerReview {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  const reviewer = v.reviewer as Record<string, unknown> | undefined;
+  return isId(v.activityId) && typeof v.activityTitle === 'string' && isRating(v.rating) &&
+    (v.comment === null || typeof v.comment === 'string') && typeof v.createdAt === 'string' && Number.isFinite(Date.parse(v.createdAt)) &&
+    !!reviewer && isId(reviewer.id) && typeof reviewer.displayName === 'string';
+}
+
 function activityResponse(data: unknown): ActivityDetail {
   if (!data || typeof data !== 'object' || !('activity' in data) || !isActivityDetail(data.activity)) {
     throw new ApiError('SERVER', 'El servidor devolvió un detalle de actividad inválido.');
@@ -77,15 +111,29 @@ function activityResponse(data: unknown): ActivityDetail {
 }
 
 
-export async function getMapActivities(token: string, latitude: number, longitude: number, radiusMeters = 5000, phase: 'active' | 'finished' = 'active'): Promise<MapActivities> {
-  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180 || !Number.isFinite(radiusMeters) || radiusMeters <= 0 || radiusMeters > 10000) {
-    throw new ApiError('INVALID_INPUT', 'Ubicación de búsqueda inválida.');
+const validLatitude = (value: number) => Number.isFinite(value) && Math.abs(value) <= 90;
+const validLongitude = (value: number) => Number.isFinite(value) && Math.abs(value) <= 180;
+
+/** Activas: todo el área visible (sin radio). Finalizadas: búsqueda por radio de hasta 10 km. */
+export async function getMapActivities(token: string, query: MapQuery): Promise<MapActivities> {
+  let params: URLSearchParams;
+  if (query.phase === 'active') {
+    const { south, west, north, east } = query.bounds;
+    if (![south, north].every(validLatitude) || ![west, east].every(validLongitude) || south >= north || west >= east) {
+      throw new ApiError('INVALID_INPUT', 'Área del mapa inválida.');
+    }
+    params = new URLSearchParams({ phase: 'active', south: String(south), west: String(west), north: String(north), east: String(east) });
+  } else {
+    const { latitude, longitude, radiusMeters } = query;
+    if (!validLatitude(latitude) || !validLongitude(longitude) || !Number.isFinite(radiusMeters) || radiusMeters <= 0 || radiusMeters > 10000) {
+      throw new ApiError('INVALID_INPUT', 'Ubicación de búsqueda inválida.');
+    }
+    params = new URLSearchParams({ phase: 'finished', lat: String(latitude), lng: String(longitude), radiusMeters: String(radiusMeters) });
   }
-  const query = new URLSearchParams({ lat: String(latitude), lng: String(longitude), radiusMeters: String(radiusMeters), phase });
-  const data = await request(`/activities/map?${query}`, { token });
+  const data = await request(`/activities/map?${params}`, { token });
   if (!data || typeof data !== 'object') throw new ApiError('SERVER', 'No se pudieron leer las actividades.');
   const result = data as Record<string, unknown>;
-  if (!Array.isArray(result.activities) || result.activities.length > 100 || !result.activities.every(isActivity) || typeof result.hasMore !== 'boolean') {
+  if (!Array.isArray(result.activities) || result.activities.length > 200 || !result.activities.every(isActivity) || typeof result.hasMore !== 'boolean') {
     throw new ApiError('SERVER', 'El servidor devolvió actividades inválidas.');
   }
   return { activities: result.activities, hasMore: result.hasMore };
@@ -139,4 +187,52 @@ export async function updateActivity(token: string, id: string, input: PublishAc
 
 export async function cancelActivity(token: string, id: string): Promise<ActivityDetail> {
   return activityResponse(await request(`/activities/${id}/cancel`, { token, method: 'POST' }));
+}
+
+function activityPath(id: string) {
+  if (!isId(id)) throw new ApiError('INVALID_INPUT', 'Actividad inválida.');
+  return `/activities/${id}`;
+}
+
+/** Sube una imagen de presentación (JPEG). La clave estable hace seguro reintentar si se perdió la respuesta. */
+export function uploadActivityImage(token: string, activityId: string, uri: string, uploadId: string): Promise<ActivityImage> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${getBaseUrl()}${activityPath(activityId)}/images`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('Content-Type', 'image/jpeg');
+    xhr.setRequestHeader('X-Upload-ID', uploadId);
+    xhr.timeout = 120_000;
+    xhr.onerror = xhr.ontimeout = xhr.onabort = () => reject(new ApiError('NETWORK', 'No se completó la subida de la imagen.'));
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText);
+        if (xhr.status === 201 && isActivityImage(data.image)) resolve(data.image);
+        else reject(new ApiError(xhr.status === 401 ? 'UNAUTHORIZED' : xhr.status === 403 ? 'FORBIDDEN' : xhr.status === 409 ? 'CONFLICT' : 'SERVER', data.error?.message ?? 'No se pudo subir la imagen.'));
+      } catch { reject(new ApiError('SERVER', 'Respuesta de imagen inválida.')); }
+    };
+    xhr.send({ uri, type: 'image/jpeg', name: 'activity.jpg' } as unknown as XMLHttpRequestBodyInit);
+  });
+}
+
+export async function deleteActivityImage(token: string, activityId: string, imageId: string): Promise<void> {
+  if (!isId(imageId)) throw new ApiError('INVALID_INPUT', 'Imagen inválida.');
+  await request(`${activityPath(activityId)}/images/${imageId}`, { token, method: 'DELETE' });
+}
+
+export async function makePrimaryActivityImage(token: string, activityId: string, imageId: string): Promise<ActivityImage[]> {
+  if (!isId(imageId)) throw new ApiError('INVALID_INPUT', 'Imagen inválida.');
+  const data = await request(`${activityPath(activityId)}/images/${imageId}/primary`, { token, method: 'POST' });
+  if (!data || typeof data !== 'object' || !('images' in data) || !Array.isArray(data.images) || !data.images.every(isActivityImage)) {
+    throw new ApiError('SERVER', 'El servidor devolvió imágenes inválidas.');
+  }
+  return data.images;
+}
+
+/** Valoración de 0 a 5 estrellas; el backend comprueba la asistencia validada. */
+export async function reviewOrganizer(token: string, activityId: string, rating: number, comment: string): Promise<OrganizerReview> {
+  if (!isRating(rating)) throw new ApiError('INVALID_INPUT', 'Elige de 0 a 5 estrellas.');
+  const data = await request(`${activityPath(activityId)}/review`, { token, method: 'PUT', body: { rating, comment: comment.trim() || null } });
+  if (!data || typeof data !== 'object' || !('review' in data) || !isReview(data.review)) throw new ApiError('SERVER', 'El servidor no confirmó la valoración.');
+  return data.review;
 }

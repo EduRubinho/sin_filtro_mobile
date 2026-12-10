@@ -19,10 +19,8 @@ export interface Session {
 export interface ProfileInput {
   displayName: string;
   bio: string;
-  interestIds: string[];
 }
 export interface Profile extends Omit<ProfileInput, 'displayName'> {
   displayName: string | null;
   completed: boolean;
 }
-export interface Category { id: string; name: string; slug: string }

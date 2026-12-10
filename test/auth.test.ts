@@ -18,7 +18,7 @@ afterEach(() => {
   else Reflect.deleteProperty(globalThis, '__DEV__');
 });
 
-const session = { token: 'a'.repeat(43), expiresAt: new Date(Date.now() + 60000).toISOString(), user: { id: '1', email: 'edu@example.com', role: 'user', profile: { displayName: null, bio: '', interestIds: [], completed: false } } };
+const session = { token: 'a'.repeat(43), expiresAt: new Date(Date.now() + 60000).toISOString(), user: { id: '1', email: 'edu@example.com', role: 'user', profile: { displayName: null, bio: '', completed: false } } };
 
 test('valida antes de enviar y normaliza solo el correo', async () => {
   let body: unknown;
@@ -107,7 +107,7 @@ test('cancela una petición que supera los 10 segundos', async (context) => {
 
 test('registro y perfil usan sus endpoints; el rol viene exclusivamente de la respuesta', async () => {
   const calls: { url: string; init?: RequestInit }[] = [];
-  const profile = { displayName: 'Valentina', bio: 'Deporte y música', interestIds: ['1', '2'] };
+  const profile = { displayName: 'Valentina', bio: 'Deporte y música' };
   const updated = { ...session.user, profile: { ...profile, completed: true } };
   mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
     calls.push({ url: String(url), init });
@@ -128,14 +128,9 @@ test('registro y perfil usan sus endpoints; el rol viene exclusivamente de la re
   }
 });
 
-test('catálogo exige IDs válidos y errores de perfil conservan el mensaje del servidor', async () => {
-  const categories = [{ id: '1', name: 'Deporte', slug: 'deporte' }];
-  mock.method(globalThis, 'fetch', async () => Response.json({ categories }));
-  assert.deepEqual(await auth.getCategories(), categories);
-  mock.method(globalThis, 'fetch', async () => Response.json({ categories: [{ id: 1 }] }));
-  await assert.rejects(auth.getCategories(), { code: 'SERVER' });
-  mock.method(globalThis, 'fetch', async () => Response.json({ error: { message: 'Selecciona dos intereses.' } }, { status: 400 }));
-  await assert.rejects(auth.updateProfile(session.token, { displayName: 'Edu', bio: '', interestIds: [] }), {
-    code: 'INVALID_INPUT', message: 'Selecciona dos intereses.',
+test('errores de perfil conservan el mensaje del servidor', async () => {
+  mock.method(globalThis, 'fetch', async () => Response.json({ error: { message: 'El nombre es obligatorio.' } }, { status: 400 }));
+  await assert.rejects(auth.updateProfile(session.token, { displayName: '', bio: '' }), {
+    code: 'INVALID_INPUT', message: 'El nombre es obligatorio.',
   });
 });

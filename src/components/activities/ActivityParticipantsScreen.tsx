@@ -1,6 +1,6 @@
 import { UserIdentity } from '../users/UserIdentity';
 import { useCallback, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
@@ -11,6 +11,7 @@ import type { ActivityDetail } from '../../types/event';
 import type { AttendanceInfo } from '../../types/attendance';
 import { BrandMark } from '../ui/BrandMark';
 import { Button } from '../ui/Button';
+import { BackButton } from '../ui/BackButton';
 import { colors } from '../ui/theme';
 
 type Filter = 'all' | 'confirmed' | 'pending';
@@ -56,7 +57,7 @@ export function ActivityParticipantsScreen({ activityId }: { activityId: string 
     (!attendance || filter === 'all' || (filter === 'confirmed' ? !!person.validatedAt : !person.validatedAt)));
 
   return <SafeAreaView style={s.screen}>
-    <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel="Volver al detalle" onPress={() => router.back()} style={s.back}><Text style={s.backText}>‹</Text></Pressable><BrandMark compact /></View>
+    <View style={s.header}><BackButton label="Volver al detalle" /><BrandMark compact /></View>
     <FlatList data={visible} keyExtractor={person => person.id} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
       refreshing={loading} onRefresh={() => setAttempt(v => v + 1)}
       ListHeaderComponent={<>
@@ -78,7 +79,6 @@ export function ActivityParticipantsScreen({ activityId }: { activityId: string 
 }
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 8 },
-  back: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }, backText: { fontSize: 36, color: colors.ink },
   content: { padding: 24, paddingBottom: 40 }, title: { color: colors.ink, fontSize: 27, fontWeight: '900', marginBottom: 8 }, note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   summary: { color: colors.ink, fontWeight: '700', lineHeight: 21, marginTop: 12 }, search: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 14, padding: 14, color: colors.text, marginVertical: 16, minHeight: 48 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }, chip: { paddingHorizontal: 13, paddingVertical: 11, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }, chipActive: { backgroundColor: colors.ink, borderColor: colors.ink }, chipText: { color: colors.ink, fontWeight: '700' }, chipTextActive: { color: colors.surface },

@@ -1,10 +1,11 @@
 {
-  "name": "prueba2vacia",
+  "name": "sinfiltro",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",
     "expo": "^58.0.23",
+    "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.15",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",

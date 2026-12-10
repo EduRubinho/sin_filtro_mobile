@@ -1,4 +1,4 @@
-import type { Credentials, Session, User, ProfileInput, Category } from '../types/auth.ts';
+import type { Credentials, Session, User, ProfileInput } from '../types/auth.ts';
 import { ApiError, request } from './api.ts';
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -9,8 +9,7 @@ export function isUser(value: unknown): value is User {
   return isObject(value) && typeof value.id === 'string' && /^[1-9][0-9]*$/.test(value.id) &&
     typeof value.email === 'string' && (value.role === 'user' || value.role === 'admin') &&
     isObject(value.profile) && (value.profile.displayName === null || typeof value.profile.displayName === 'string') &&
-    typeof value.profile.bio === 'string' && typeof value.profile.completed === 'boolean' &&
-    Array.isArray(value.profile.interestIds) && value.profile.interestIds.every(id => typeof id === 'string' && /^[1-9][0-9]*$/.test(id));
+    typeof value.profile.bio === 'string' && typeof value.profile.completed === 'boolean';
 }
 
 async function startSession({ email, password }: Credentials, registration = false): Promise<Session> {
@@ -66,12 +65,3 @@ export async function updateProfile(token: string, profile: ProfileInput): Promi
   return data.user;
 }
 
-export async function getCategories(): Promise<Category[]> {
-  const data = await request('/categories');
-  if (!isObject(data) || !Array.isArray(data.categories) || !data.categories.every(value =>
-    isObject(value) && typeof value.id === 'string' && /^[1-9][0-9]*$/.test(value.id) &&
-    typeof value.name === 'string' && typeof value.slug === 'string')) {
-    throw new ApiError('SERVER', 'No se pudieron leer los intereses.');
-  }
-  return data.categories;
-}

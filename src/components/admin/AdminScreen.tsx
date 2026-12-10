@@ -11,6 +11,7 @@ import { Choice, Notice, Sheet, formatDate, labels, s } from '../ui/FormControls
 import { UserForm } from './UserForm';
 import { EventForm } from './EventForm';
 import { BrandMark } from '../ui/BrandMark';
+import { formatPrice } from '../../utils/format';
 import { colors } from '../ui/theme';
 
 type Item = AdminUser | EventRecord;
@@ -113,14 +114,13 @@ const adminStyles = {
 function ItemDetails({ item }: { item: Item }) {
   const entries: [string, string][] = isUser(item) ? [
     ['Correo', item.email], ['Nombre', item.profile.displayName || 'Sin completar'], ['Estado', labels[item.status]],
-    ['Biografía', item.profile.bio || 'Sin biografía'], ['Intereses (IDs)', item.profile.interestIds.join(', ') || 'Sin seleccionar'],
+    ['Biografía', item.profile.bio || 'Sin biografía'],
     ['Perfil', item.profile.completed ? 'Completo' : 'Pendiente'], ['Registro', formatDate(item.createdAt)],
   ] : [
-    ['Título', item.title], ['Estado', labels[item.status]], ['Organizador', `Usuario #${item.organizerId}`], ['Categoría', `#${item.categoryId}`],
-    ['Descripción', item.description || 'Sin descripción'], ['Lugar', item.locationName], ['Dirección', item.address || 'Sin dirección'],
-    ['Encuentro', item.meetingDetails || 'Sin indicaciones'], ['Coordenadas', `${item.latitude}, ${item.longitude}`],
+    ['Título', item.title], ['Estado', labels[item.status]], ['Organizador', `Usuario #${item.organizerId}`],
+    ['Descripción', item.description || 'Sin descripción'], ['Lugar', item.locationName], ['Coordenadas', `${item.latitude}, ${item.longitude}`],
     ['Inicio', formatDate(item.startsAt)], ['Fin', formatDate(item.endsAt)], ['Zona del evento', item.timeZone],
-    ['Precio', item.price === 0 ? 'Gratis' : `${item.currency} ${item.price.toFixed(2)}`], ['Cupo', item.capacity === null ? 'Sin límite' : String(item.capacity)],
+    ['Precio', formatPrice(item.price)], ['Cupo', item.capacity === null ? 'Sin límite' : String(item.capacity)],
     ['Creación', formatDate(item.createdAt)], ['Última edición', formatDate(item.updatedAt)],
     ...(item.completedAt ? [['Finalizado', formatDate(item.completedAt)] as [string, string]] : []),
   ];

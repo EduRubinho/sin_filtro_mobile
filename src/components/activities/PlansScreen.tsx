@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
 import { cancelActivity, getMyPlans, leaveActivity } from '../../services/activities';
@@ -8,8 +8,8 @@ import { ApiError } from '../../services/api';
 import type { UserPlan, UserPlans, UserPlanStatus } from '../../types/activity';
 import { BrandMark } from '../ui/BrandMark';
 import { colors, shadow } from '../ui/theme';
+import { ActivityImage } from './ActivityImage';
 
-const activityImage = require('../../../assets/activity-volleyball.png');
 const emptyPlans: UserPlans = { organized: [], participating: [] };
 type Scope = 'organized' | 'participating';
 type Filter = 'published' | 'completed' | 'cancelled';
@@ -104,9 +104,9 @@ function PlanCard({ plan, now, busy, onOpen, onChat, onEdit, onLeave, onCancel }
   const status = published ? Date.parse(plan.startsAt) <= now ? 'En curso' : 'Próxima' : plan.status === 'completed' ? 'Finalizada' : 'Cancelada';
   return <View style={styles.card}>
     <Pressable accessibilityRole="button" accessibilityLabel={`Ver ${plan.title}`} onPress={onOpen} style={styles.cardMain}>
-      <Image source={activityImage} style={styles.image} resizeMode="cover" />
+      <ActivityImage path={plan.thumbUrl} style={styles.image} />
       <View style={styles.info}>
-        <View style={styles.cardTop}><Text style={styles.category}>{plan.categoryName}</Text><View style={[styles.statusBadge, plan.status === 'cancelled' && styles.cancelledBadge]}><Text style={styles.statusText}>{status}</Text></View></View>
+        <View style={styles.cardTop}><Text style={styles.tag}>{plan.relation === 'organizer' ? 'Organizas' : 'Participas'}</Text><View style={[styles.statusBadge, plan.status === 'cancelled' && styles.cancelledBadge]}><Text style={styles.statusText}>{status}</Text></View></View>
         <Text numberOfLines={2} style={styles.cardTitle}>{plan.title}</Text>
         <Text numberOfLines={1} style={styles.meta}>◷ {formatDate(plan.startsAt)}</Text>
         <Text numberOfLines={1} style={styles.meta}>⌖ {plan.locationName}</Text>
@@ -144,6 +144,6 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingBottom: 28 }, emptyList: { flexGrow: 1 }, errorBox: { marginHorizontal: 20, marginBottom: 8, borderRadius: 14, padding: 11, backgroundColor: '#FFF0ED' }, error: { color: colors.danger, textAlign: 'center', fontSize: 13 },
   center: { flex: 1, minHeight: 280, alignItems: 'center', justifyContent: 'center', padding: 28 }, emptyIcon: { width: 70, height: 70, borderRadius: 35, backgroundColor: colors.softCoral, alignItems: 'center', justifyContent: 'center' }, emptyIconText: { color: colors.coral, fontSize: 35, fontWeight: '800' }, emptyTitle: { color: colors.ink, fontSize: 21, fontWeight: '900', marginTop: 17 }, emptyText: { color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 7 },
   primary: { minHeight: 50, borderRadius: 25, backgroundColor: colors.ink, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', marginTop: 18 }, primaryText: { color: '#FFFFFF', fontWeight: '900' },
-  card: { backgroundColor: colors.surface, borderRadius: 22, marginBottom: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E9E5DC', ...shadow }, cardMain: { flexDirection: 'row', alignItems: 'flex-start', padding: 12, gap: 13 }, image: { width: 104, height: 128, borderRadius: 16, backgroundColor: colors.softGreen }, info: { flex: 1 }, cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }, category: { flex: 1, color: colors.coral, fontSize: 11, fontWeight: '900', textTransform: 'uppercase' }, statusBadge: { borderRadius: 12, backgroundColor: colors.softGreen, paddingHorizontal: 8, paddingVertical: 4 }, cancelledBadge: { backgroundColor: colors.softCoral }, statusText: { color: colors.ink, fontSize: 10, fontWeight: '900' }, cardTitle: { color: colors.text, fontSize: 18, lineHeight: 22, fontWeight: '900', marginTop: 6, marginBottom: 5 }, meta: { color: colors.muted, fontSize: 12, lineHeight: 18 }, people: { color: colors.ink, fontSize: 12, fontWeight: '800', marginTop: 5 },
+  card: { backgroundColor: colors.surface, borderRadius: 22, marginBottom: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E9E5DC', ...shadow }, cardMain: { flexDirection: 'row', alignItems: 'flex-start', padding: 12, gap: 13 }, image: { width: 104, height: 128, borderRadius: 16, backgroundColor: colors.softGreen }, info: { flex: 1 }, cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }, tag: { flex: 1, color: colors.coral, fontSize: 11, fontWeight: '900', textTransform: 'uppercase' }, statusBadge: { borderRadius: 12, backgroundColor: colors.softGreen, paddingHorizontal: 8, paddingVertical: 4 }, cancelledBadge: { backgroundColor: colors.softCoral }, statusText: { color: colors.ink, fontSize: 10, fontWeight: '900' }, cardTitle: { color: colors.text, fontSize: 18, lineHeight: 22, fontWeight: '900', marginTop: 6, marginBottom: 5 }, meta: { color: colors.muted, fontSize: 12, lineHeight: 18 }, people: { color: colors.ink, fontSize: 12, fontWeight: '800', marginTop: 5 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingHorizontal: 12, paddingBottom: 12 }, action: { flexGrow: 1, flexBasis: '30%', minHeight: 40, paddingHorizontal: 8, borderRadius: 12, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center' }, actionText: { color: colors.ink, fontSize: 11, fontWeight: '900', textAlign: 'center' }, dangerAction: { backgroundColor: colors.softCoral }, dangerText: { color: colors.danger }, disabled: { opacity: 0.5 },
 });
