@@ -7,7 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCurrentLocation } from '../../hooks/useCurrentLocation';
 import { useMapActivities } from '../../hooks/useMapActivities';
 import type { MapActivity, MapQuery } from '../../types/activity';
-import { formatPrice } from '../../utils/format';
+import { distanceBetween, formatDistance, formatPrice } from '../../utils/format';
 import { AppHeader, Chip, ChipDivider, ChipRow } from '../ui/AppHeader';
 import { MapIcon } from '../ui/Icons';
 import { colors, shadow } from '../ui/theme';
@@ -22,7 +22,6 @@ const round = (value: number, digits: number) => Number(value.toFixed(digits));
 const clampLatitude = (value: number) => Math.max(-90, Math.min(90, value));
 const normalizeLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
 const radiusLabel = (meters: number) => meters < 1000 ? `${meters} m` : `${meters / 1000} km`;
-const distanceLabel = (meters: number) => meters < 1000 ? `a ${Math.round(meters)} m` : `a ${(meters / 1000).toFixed(1)} km`;
 const phaseLabel = (activity: MapActivity) => activity.phase === 'finished' ? 'Finalizada' : activity.phase === 'ongoing' ? 'En curso' : 'Próxima';
 
 /** Área visible redondeada (~10 m) para no repetir consultas por movimientos mínimos. */
@@ -187,7 +186,7 @@ export function MapScreen() {
         snapToInterval={cardWidth + CARD_GAP} decelerationRate="fast" contentContainerStyle={styles.cards}
         getItemLayout={(_, index) => ({ length: cardWidth + CARD_GAP, offset: (cardWidth + CARD_GAP) * index, index })}
         onMomentumScrollEnd={event => onCardSettled(event.nativeEvent.contentOffset.x)}
-        renderItem={({ item }) => <ActivityCard activity={item} width={cardWidth} selected={item.id === selectedId} onOpen={() => open(item)} />} />
+        renderItem={({ item }) => <ActivityCard activity={item} from={position} width={cardWidth} selected={item.id === selectedId} onOpen={() => open(item)} />} />
         : <View style={[styles.emptyCard, { marginHorizontal: 20 }]}>
           <View style={styles.emptyIcon}><MapIcon color={colors.coral} size={26} /></View>
           <View style={{ flex: 1 }}>
@@ -200,7 +199,7 @@ export function MapScreen() {
   </SafeAreaView>;
 }
 
-function ActivityCard({ activity, width, selected, onOpen }: { activity: MapActivity; width: number; selected: boolean; onOpen: () => void }) {
+function ActivityCard({ activity, from, width, selected, onOpen }: { activity: MapActivity; from: { latitude: number; longitude: number } | null; width: number; selected: boolean; onOpen: () => void }) {
   const finished = activity.phase === 'finished';
   return <Pressable accessibilityRole="button" accessibilityLabel={`${finished ? 'Ver álbum de' : 'Ver detalle de'} ${activity.title}`} onPress={onOpen}
     style={({ pressed }) => [styles.card, { width }, selected && styles.cardSelected, pressed && styles.cardPressed]}>
@@ -218,7 +217,8 @@ function ActivityCard({ activity, width, selected, onOpen }: { activity: MapActi
       <View style={styles.cardFooter}>
         <View style={{ flex: 1 }}>
           <Text style={styles.cardPrice}>{formatPrice(activity.price)}</Text>
-          <Text style={styles.cardDistance}>{distanceLabel(activity.distanceMeters)}</Text>
+          {/* Solo con GPS: la distancia es desde donde está la persona, no desde el centro del mapa. */}
+          {from && <Text style={styles.cardDistance}>{formatDistance(distanceBetween(from, activity))}</Text>}
         </View>
         <View style={[styles.roundAction, styles.roundActionStrong]}><Text style={styles.roundActionArrow}>→</Text></View>
       </View>
