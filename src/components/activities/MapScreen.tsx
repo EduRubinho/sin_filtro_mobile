@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import MapView, { Circle, Marker, type Region } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
@@ -121,12 +121,6 @@ export function MapScreen() {
 
   function open(activity: MapActivity) { router.push(activity.phase === 'finished' ? `/album/${activity.id}` : `/activity/${activity.id}`); }
 
-  async function directions(activity: MapActivity) {
-    const { latitude, longitude } = activity;
-    const url = Platform.OS === 'ios' ? `http://maps.apple.com/?daddr=${latitude},${longitude}` : `geo:${latitude},${longitude}?q=${latitude},${longitude}(${encodeURIComponent(activity.title)})`;
-    try { await Linking.openURL(url); } catch { Alert.alert('Cómo llegar', 'No se pudo abrir la aplicación de mapas.'); }
-  }
-
   async function openSettings() {
     try { await Linking.openSettings(); }
     catch { Alert.alert('Ajustes', 'Abre los ajustes del dispositivo para permitir el acceso a tu ubicación.'); }
@@ -193,7 +187,7 @@ export function MapScreen() {
         snapToInterval={cardWidth + CARD_GAP} decelerationRate="fast" contentContainerStyle={styles.cards}
         getItemLayout={(_, index) => ({ length: cardWidth + CARD_GAP, offset: (cardWidth + CARD_GAP) * index, index })}
         onMomentumScrollEnd={event => onCardSettled(event.nativeEvent.contentOffset.x)}
-        renderItem={({ item }) => <ActivityCard activity={item} width={cardWidth} selected={item.id === selectedId} onOpen={() => open(item)} onDirections={() => { void directions(item); }} />} />
+        renderItem={({ item }) => <ActivityCard activity={item} width={cardWidth} selected={item.id === selectedId} onOpen={() => open(item)} />} />
         : <View style={[styles.emptyCard, { marginHorizontal: 20 }]}>
           <View style={styles.emptyIcon}><MapIcon color={colors.coral} size={26} /></View>
           <View style={{ flex: 1 }}>
@@ -206,7 +200,7 @@ export function MapScreen() {
   </SafeAreaView>;
 }
 
-function ActivityCard({ activity, width, selected, onOpen, onDirections }: { activity: MapActivity; width: number; selected: boolean; onOpen: () => void; onDirections: () => void }) {
+function ActivityCard({ activity, width, selected, onOpen }: { activity: MapActivity; width: number; selected: boolean; onOpen: () => void }) {
   const finished = activity.phase === 'finished';
   return <Pressable accessibilityRole="button" accessibilityLabel={`${finished ? 'Ver álbum de' : 'Ver detalle de'} ${activity.title}`} onPress={onOpen}
     style={({ pressed }) => [styles.card, { width }, selected && styles.cardSelected, pressed && styles.cardPressed]}>
@@ -226,10 +220,6 @@ function ActivityCard({ activity, width, selected, onOpen, onDirections }: { act
           <Text style={styles.cardPrice}>{formatPrice(activity.price)}</Text>
           <Text style={styles.cardDistance}>{distanceLabel(activity.distanceMeters)}</Text>
         </View>
-        {!finished && <Pressable accessibilityRole="button" accessibilityLabel={`Cómo llegar a ${activity.title}`} hitSlop={4} onPress={event => { event.stopPropagation(); onDirections(); }}
-          style={({ pressed }) => [styles.roundAction, pressed && styles.pressed]}>
-          <Text style={styles.roundActionIcon}>➤</Text>
-        </Pressable>}
         <View style={[styles.roundAction, styles.roundActionStrong]}><Text style={styles.roundActionArrow}>→</Text></View>
       </View>
     </View>
@@ -320,7 +310,6 @@ const styles = StyleSheet.create({
   cardPrice: { color: colors.ink, fontSize: 13, fontWeight: '900' }, cardDistance: { color: colors.muted, fontSize: 11, marginTop: 1 },
   roundAction: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.softCoral, alignItems: 'center', justifyContent: 'center' },
   roundActionStrong: { backgroundColor: colors.coral },
-  roundActionIcon: { color: colors.coral, fontSize: 14, transform: [{ rotate: '-45deg' }] },
   roundActionArrow: { color: '#FFFFFF', fontSize: 17, fontWeight: '900', marginTop: -2 },
   emptyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: colors.surface, ...shadow },
   emptyIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.softCoral, alignItems: 'center', justifyContent: 'center' },
