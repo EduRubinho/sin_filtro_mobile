@@ -5,8 +5,8 @@ import { getAttendance, issueAttendancePin, revokeAttendancePin, validateAttenda
 import { ApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import type { AttendanceInfo, IssuedPin } from '../../types/attendance';
-import { Button } from '../ui/Button';
-import { colors } from '../ui/theme';
+import { Pill } from '../ui/AppHeader';
+import { colors, shadow } from '../ui/theme';
 
 const time = (value: string) => new Date(value).toLocaleString('es-PE', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -55,10 +55,17 @@ export function AttendancePanel({ activityId }: { activityId: string }) {
   }
 
   return <View style={styles.section}>
-    <Text accessibilityRole="header" style={styles.title}>Asistencia</Text>
-    {!info && !error && <ActivityIndicator color={colors.ink} />}
+    <View style={styles.head}>
+      <View style={styles.icon}><Text style={styles.iconText}>✓</Text></View>
+      <Text accessibilityRole="header" style={styles.title}>Asistencia</Text>
+    </View>
+    {!info && !error && <ActivityIndicator color={colors.coral} />}
     {info && <>
-      <Text style={styles.summary}>{info.enrolled} inscritos · {info.confirmed} confirmados · {info.pending} pendientes</Text>
+      <View style={styles.stats}>
+        <Stat value={info.enrolled} label="Inscritos" />
+        <Stat value={info.confirmed} label="Confirmados" />
+        <Stat value={info.pending} label="Pendientes" />
+      </View>
       {info.isOrganizer ? <>
         {issued && info.open && <View style={styles.pinBox}>
           <Text style={styles.note}>Comparte este PIN presencialmente</Text>
@@ -66,37 +73,47 @@ export function AttendancePanel({ activityId }: { activityId: string }) {
           <Text style={styles.note}>Vence: {time(issued.expiresAt)}</Text>
         </View>}
         {!issued && info.codeExpiresAt && <Text style={styles.note}>Existe un PIN vigente hasta {time(info.codeExpiresAt)}. Por seguridad no puede recuperarse; puedes regenerarlo.</Text>}
-        {info.open && <Button title={busy ? 'Procesando…' : info.codeExpiresAt ? 'Regenerar PIN' : 'Generar PIN'} disabled={busy} onPress={() => { void run(async () => {
+        {info.open && <Pill title={busy ? 'Procesando…' : info.codeExpiresAt ? 'Regenerar PIN' : 'Generar PIN'} disabled={busy} onPress={() => { void run(async () => {
           const next = await issueAttendancePin(token, activityId);
           if (active.current) setIssued(next);
         }); }} />}
-        {info.codeExpiresAt && <Button title="Revocar PIN" variant="secondary" disabled={busy} onPress={() => { void run(async () => {
+        {info.codeExpiresAt && <Pill title="Revocar PIN" variant="danger" disabled={busy} onPress={() => { void run(async () => {
           await revokeAttendancePin(token, activityId); if (active.current) setIssued(null);
         }); }} />}
 
       </> : null}
-      {info.validatedAt ? <Text style={styles.confirmed}>Asistencia confirmada · {time(info.validatedAt)}</Text> : <>
+      {info.validatedAt ? <Text style={styles.confirmed}>✓  Asistencia confirmada · {time(info.validatedAt)}</Text> : <>
         {info.lockedUntil && <Text style={styles.error}>Intentos bloqueados hasta {time(info.lockedUntil)}.</Text>}
         {info.open && <>
           <Text style={styles.note}>{info.isOrganizer ? 'Confirma tu propia asistencia ingresando el PIN vigente. Es una declaración personal y no ocupa cupo.' : 'Pide el PIN al organizador durante el encuentro.'}</Text>
           <TextInput accessibilityLabel="PIN de asistencia de seis dígitos" placeholder="000000" value={pin}
             onChangeText={value => setPin(value.replace(/\D/g, '').slice(0, 6))} maxLength={6} keyboardType="number-pad"
-            editable={!busy && !info.lockedUntil} style={styles.input} />
-          <Button title={busy ? 'Validando…' : 'Validar asistencia'} disabled={busy || !!info.lockedUntil || pin.length !== 6}
+            editable={!busy && !info.lockedUntil} placeholderTextColor="#C9C3BA" style={styles.input} />
+          <Pill title={busy ? 'Validando…' : 'Validar asistencia'} disabled={busy || !!info.lockedUntil || pin.length !== 6}
             onPress={() => { void run(async () => { await validateAttendance(token, activityId, pin); if (active.current) setPin(''); }); }} />
         </>}
       </>}
     </>}
-    {error && <><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Button title="Actualizar asistencia" variant="secondary" disabled={busy} onPress={() => { void run(async () => {}); }} /></>}
+    {error && <><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pill title="Actualizar asistencia" variant="outline" disabled={busy} onPress={() => { void run(async () => {}); }} /></>}
   </View>;
 }
 
+function Stat({ value, label }: { value: number; label: string }) {
+  return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
+}
+
 const styles = StyleSheet.create({
-  section: { marginTop: 24, gap: 8 }, title: { color: colors.ink, fontSize: 20, fontWeight: '800' },
-  summary: { color: colors.ink, fontWeight: '700' }, note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
-  pinBox: { padding: 16, backgroundColor: colors.softGreen, borderRadius: 16, alignItems: 'center' },
-  pin: { fontSize: 36, letterSpacing: 5, fontWeight: '800', color: colors.ink, marginVertical: 8 },
-  input: { backgroundColor: colors.surface, color: colors.ink, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 16, fontSize: 24, textAlign: 'center', letterSpacing: 6 },
-  person: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }, name: { color: colors.text, fontWeight: '700' },
-  confirmed: { color: colors.ink, padding: 14, backgroundColor: colors.softGreen, borderRadius: 12 }, error: { color: colors.danger, lineHeight: 20 },
+  section: { gap: 10, padding: 16, borderRadius: 22, backgroundColor: colors.surface, ...shadow, shadowOpacity: 0.08, shadowRadius: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  icon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.softCoral, alignItems: 'center', justifyContent: 'center' },
+  iconText: { color: colors.coral, fontSize: 16, fontWeight: '900' },
+  title: { color: colors.ink, fontSize: 17, fontWeight: '900' },
+  stats: { flexDirection: 'row', gap: 8 },
+  stat: { flex: 1, paddingVertical: 10, borderRadius: 16, backgroundColor: '#FFF8F5', alignItems: 'center' },
+  statValue: { color: colors.coral, fontSize: 20, fontWeight: '900' }, statLabel: { color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 1 },
+  note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  pinBox: { padding: 16, backgroundColor: '#FFF8F5', borderRadius: 18, borderWidth: 1.5, borderColor: colors.coral, borderStyle: 'dashed', alignItems: 'center' },
+  pin: { fontSize: 38, letterSpacing: 6, fontWeight: '900', color: colors.coral, marginVertical: 6 },
+  input: { backgroundColor: '#FFF8F5', color: colors.ink, borderRadius: 18, borderWidth: 1.5, borderColor: '#F6DDD4', padding: 14, fontSize: 26, fontWeight: '800', textAlign: 'center', letterSpacing: 10 },
+  confirmed: { color: colors.ink, fontWeight: '800', padding: 14, backgroundColor: colors.softGreen, borderRadius: 16, overflow: 'hidden', textAlign: 'center' }, error: { color: colors.danger, lineHeight: 20 },
 });

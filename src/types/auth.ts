@@ -22,5 +22,7 @@ export interface ProfileInput {
 }
 export interface Profile extends Omit<ProfileInput, 'displayName'> {
   displayName: string | null;
+  /** Ruta /avatars/… o null. Opcional mientras el backend antiguo no la envíe. */
+  avatarUrl?: string | null;
   completed: boolean;
 }

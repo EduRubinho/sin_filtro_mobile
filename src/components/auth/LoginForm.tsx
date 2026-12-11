@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { Keyboard, StyleSheet, Text, TextInput } from 'react-native';
+import { Keyboard, Text, TextInput } from 'react-native';
 import type { TextInputInstance } from 'react-native';
 import type { Credentials } from '../../types/auth';
-import { Button } from '../ui/Button';
-import { colors } from '../ui/theme';
+import { Pill } from '../ui/AppHeader';
+import { formStyles as styles } from '../ui/FormScreen';
 
 interface LoginFormProps {
   busy: boolean;
@@ -34,7 +34,7 @@ export function LoginForm({ busy, onSubmit }: LoginFormProps) {
         keyboardType="email-address"
         textContentType="username"
         placeholder="tu@correo.com"
-        placeholderTextColor="#777B83"
+        placeholderTextColor="#A79C95"
         value={email}
         onChangeText={setEmail}
         editable={!busy}
@@ -53,7 +53,7 @@ export function LoginForm({ busy, onSubmit }: LoginFormProps) {
         autoComplete="current-password"
         textContentType="password"
         placeholder="Tu contraseña"
-        placeholderTextColor="#777B83"
+        placeholderTextColor="#A79C95"
         value={password}
         onChangeText={setPassword}
         editable={!busy}
@@ -62,23 +62,7 @@ export function LoginForm({ busy, onSubmit }: LoginFormProps) {
         onSubmitEditing={submit}
         style={styles.input}
       />
-      <Button title={busy ? 'Ingresando…' : 'Iniciar sesión'} onPress={submit} disabled={busy} />
+      <Pill title={busy ? 'Ingresando…' : 'Iniciar sesión'} busy={busy} onPress={() => { void submit(); }} />
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  label: { fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: 8 },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 15,
-    minHeight: 58,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: colors.text,
-    marginBottom: 18,
-  },
-});

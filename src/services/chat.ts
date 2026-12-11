@@ -1,4 +1,5 @@
 import { ApiError, getWebSocketUrl, request } from './api.ts';
+import { isAvatarPath } from './auth.ts';
 import type { ChatInfo, ChatMessage, ChatPage, ChatSocketEvent } from '../types/chat.ts';
 
 function isId(value: unknown): value is string { return typeof value === 'string' && /^[1-9][0-9]*$/.test(value); }
@@ -9,7 +10,7 @@ export function isChatMessage(value: unknown): value is ChatMessage {
   const sender = message.sender as Record<string, unknown> | undefined;
   return isId(message.id) && isId(message.activityId) && typeof message.body === 'string' && message.body.length > 0 && message.body.length <= 1000 &&
     typeof message.createdAt === 'string' && Number.isFinite(Date.parse(message.createdAt)) && !!sender && isId(sender.id) &&
-    typeof sender.displayName === 'string' && sender.displayName.length > 0 && sender.avatarUrl === null && typeof sender.isOrganizer === 'boolean';
+    typeof sender.displayName === 'string' && sender.displayName.length > 0 && (sender.avatarUrl === undefined || sender.avatarUrl === null || isAvatarPath(sender.avatarUrl)) && typeof sender.isOrganizer === 'boolean';
 }
 
 function isChatInfo(value: unknown): value is ChatInfo {

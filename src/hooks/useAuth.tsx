@@ -87,6 +87,16 @@ function useAuthState() {
       const user = await auth.updateProfile(session.token, profile);
       setSession(current => current?.token === session.token ? { ...current, user } : current);
     }),
+    saveAvatar: (uri: string) => run(async () => {
+      if (!session) throw new ApiError('UNAUTHORIZED', 'Inicia sesión para cambiar tu foto.');
+      const user = await auth.uploadAvatar(session.token, uri);
+      setSession(current => current?.token === session.token ? { ...current, user } : current);
+    }),
+    removeAvatar: () => run(async () => {
+      if (!session) throw new ApiError('UNAUTHORIZED', 'Inicia sesión para quitar tu foto.');
+      const user = await auth.removeAvatar(session.token);
+      setSession(current => current?.token === session.token ? { ...current, user } : current);
+    }),
     checkSession: () => run(async () => {
       if (!session) return;
       const user = await auth.getCurrentUser(session.token);

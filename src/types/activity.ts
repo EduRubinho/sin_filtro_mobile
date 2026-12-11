@@ -17,6 +17,7 @@ export type MapQuery =
 export interface ActivityParticipant {
   id: string;
   displayName: string;
+  avatarUrl?: string | null;
   joinedAt: string;
 }
 
@@ -53,7 +54,7 @@ export interface ActivityImage { id: string; url: string; thumbUrl: string; widt
 
 export interface OrganizerReview {
   activityId: string; activityTitle: string; rating: number; comment: string | null; createdAt: string;
-  reviewer: { id: string; displayName: string };
+  reviewer: { id: string; displayName: string; avatarUrl?: string | null };
 }
 /** Actividad a la que asististe y cuyo organizador aún no valoraste. */
 export interface PendingReview {

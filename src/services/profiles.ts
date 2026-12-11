@@ -1,7 +1,7 @@
 import { request, ApiError } from './api.ts';
 import { isReview } from './activities.ts';
 import type { ReviewPage } from '../types/activity.ts';
-export interface PublicProfile { id: string; displayName: string; bio: string }
+export interface PublicProfile { id: string; displayName: string; bio: string; avatarUrl?: string | null }
 export async function getPublicProfile(token: string, id: string): Promise<PublicProfile> {
   if (!/^[1-9]\d*$/.test(id)) throw new ApiError('INVALID_INPUT', 'Usuario inválido.');
   const data = await request(`/profiles/${id}`, { token }) as { profile?: PublicProfile } | null;

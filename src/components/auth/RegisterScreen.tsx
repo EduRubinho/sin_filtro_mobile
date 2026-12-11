@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Keyboard, Text, TextInput } from 'react-native';
+import { Keyboard, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../../hooks/useAuth';
-import { Button } from '../ui/Button';
+import { Pill } from '../ui/AppHeader';
 import { FormScreen, formStyles as styles } from '../ui/FormScreen';
 
 export function RegisterScreen() {
@@ -25,22 +25,24 @@ export function RegisterScreen() {
   }
 
   return (
-    <FormScreen title="Crea tu cuenta" subtitle="Registra tus datos de forma segura para empezar." progress>
+    <FormScreen title="Crea tu cuenta" subtitle="Registra tus datos de forma segura para empezar." step={1}>
       <Text style={styles.label}>Correo electrónico</Text>
       <TextInput style={styles.input} accessibilityLabel="Correo electrónico" value={email} onChangeText={setEmail}
-        placeholder="tu@correo.com" placeholderTextColor="#777B83" keyboardType="email-address"
+        placeholder="tu@correo.com" placeholderTextColor="#A79C95" keyboardType="email-address"
         autoCapitalize="none" autoCorrect={false} autoComplete="email" maxLength={254} editable={!busy} />
       <Text style={styles.label}>Contraseña</Text>
       <TextInput style={styles.input} accessibilityLabel="Contraseña" value={password} onChangeText={setPassword}
-        placeholder="Entre 8 y 64 caracteres" placeholderTextColor="#777B83" secureTextEntry autoCapitalize="none"
+        placeholder="Entre 8 y 64 caracteres" placeholderTextColor="#A79C95" secureTextEntry autoCapitalize="none"
         autoCorrect={false} autoComplete="new-password" maxLength={64} editable={!busy} />
       <Text style={styles.label}>Confirmar contraseña</Text>
       <TextInput style={styles.input} accessibilityLabel="Confirmar contraseña" value={confirmation} onChangeText={setConfirmation}
-        placeholder="Repite tu contraseña" placeholderTextColor="#777B83" secureTextEntry autoCapitalize="none"
+        placeholder="Repite tu contraseña" placeholderTextColor="#A79C95" secureTextEntry autoCapitalize="none"
         autoCorrect={false} autoComplete="new-password" maxLength={64} editable={!busy} returnKeyType="go" onSubmitEditing={submit} />
       {(validation || error) && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{validation || error}</Text>}
-      <Button title={busy ? 'Creando cuenta…' : 'Continuar'} onPress={submit} disabled={busy} />
-      <Button title="Ya tengo una cuenta" variant="secondary" disabled={busy} onPress={() => { clearError(); router.back(); }} />
+      <View style={styles.actions}>
+        <Pill title={busy ? 'Creando cuenta…' : 'Continuar'} busy={busy} onPress={() => { void submit(); }} />
+        <Pill title="Ya tengo una cuenta" variant="outline" disabled={busy} onPress={() => { clearError(); router.back(); }} />
+      </View>
     </FormScreen>
   );
 }

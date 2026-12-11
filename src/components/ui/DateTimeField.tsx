@@ -2,7 +2,7 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStableSafeAreaInsets } from '../../hooks/useStableSafeAreaInsets';
-import { colors, shadow } from './theme';
+import { colors } from './theme';
 
 type Mode = 'date' | 'time';
 function validDate(value: string, minimumDate?: Date) { const parsed = new Date(value); return Number.isFinite(parsed.getTime()) ? parsed : minimumDate ?? new Date(); }
@@ -31,7 +31,7 @@ export function DateTimeField({ label, value, onChange, minimumDate, disabled = 
 }
 
 const styles = StyleSheet.create({
-  field: { marginBottom: 16 }, label: { color: colors.text, fontWeight: '700', marginBottom: 7, fontSize: 14 }, card: { padding: 15, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, gap: 12, ...shadow },
-  value: { color: colors.text, fontSize: 16, fontWeight: '700', textTransform: 'capitalize' }, actions: { flexDirection: 'row', gap: 10 }, action: { flex: 1, minHeight: 44, borderRadius: 14, backgroundColor: colors.softGreen, justifyContent: 'center', alignItems: 'center' }, actionText: { color: colors.ink, fontWeight: '800' }, disabled: { opacity: 0.5 },
+  field: { marginBottom: 16 }, label: { color: colors.text, fontWeight: '700', marginBottom: 7, fontSize: 14 }, card: { padding: 14, backgroundColor: '#FFF8F5', borderWidth: 1, borderColor: '#F6DDD4', borderRadius: 18, gap: 12 },
+  value: { color: colors.text, fontSize: 16, fontWeight: '700', textTransform: 'capitalize' }, actions: { flexDirection: 'row', gap: 10 }, action: { flex: 1, minHeight: 42, borderRadius: 21, backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.coral, justifyContent: 'center', alignItems: 'center' }, actionText: { color: colors.coral, fontWeight: '900' }, disabled: { opacity: 0.5 },
   overlay: { flex: 1, backgroundColor: '#00000066', justifyContent: 'flex-end' }, dialog: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 30 }, dialogTitle: { color: colors.ink, fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 8 }, dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }, dialogButton: { minWidth: 88, minHeight: 46, justifyContent: 'center', alignItems: 'center' }, cancel: { color: colors.muted, fontWeight: '700' }, confirm: { color: colors.coral, fontWeight: '900' },
 });

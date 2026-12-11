@@ -32,7 +32,7 @@ export interface ActivityDetail extends EventRecord {
   images: ActivityImage[];
   chat: { available: boolean; readOnly: boolean; unreadCount: number };
   review: { canReview: boolean; mine: { rating: number; comment: string | null } | null };
-  organizer: { id: string; displayName: string };
+  organizer: { id: string; displayName: string; avatarUrl?: string | null };
   participants: ActivityParticipant[];
   participantCount: number;
   availableSpots: number | null;
