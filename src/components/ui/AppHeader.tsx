@@ -10,12 +10,14 @@ import { colors, shadow } from './theme';
  * Cabecera blanca de las pestañas principales (Mapa, Planes, Recuerdos):
  * actualizar · logo · avatar, y debajo una píldora con borde coral y una acción redonda opcional.
  */
-export function AppHeader({ icon, title, subtitle, onRefresh, refreshing = false, action, back, showProfile = true }: {
+export function AppHeader({ icon, title, subtitle, onRefresh, refreshing = false, action, back, showProfile = true, trailing }: {
   icon: ReactNode; title: string; subtitle: string; onRefresh?: () => void; refreshing?: boolean;
   action?: { label: string; onPress: () => void; disabled?: boolean };
   /** Muestra «volver» en lugar de «actualizar». */
   back?: { label?: string; onPress?: () => void; disabled?: boolean };
   showProfile?: boolean;
+  /** Reemplaza el avatar de la derecha (p. ej. «Salir» en el panel de administración). */
+  trailing?: ReactNode;
 }) {
   const { session } = useAuth();
   const name = session?.user.profile.displayName || session?.user.email || 'S';
@@ -30,11 +32,11 @@ export function AppHeader({ icon, title, subtitle, onRefresh, refreshing = false
         {refreshing ? <ActivityIndicator size="small" color={colors.coral} /> : <Text style={styles.refreshText}>↻</Text>}
       </Pressable> : <View style={styles.iconButton} />}
       <BrandMark compact />
-      {showProfile ? <Pressable accessibilityRole="button" accessibilityLabel="Abrir mi perfil" onPress={() => router.navigate('/profile')}
+      {trailing ?? (showProfile ? <Pressable accessibilityRole="button" accessibilityLabel="Abrir mi perfil" onPress={() => router.navigate('/profile')}
         style={({ pressed }) => [styles.profile, pressed && pressedChip]}>
         <View style={styles.avatarRing}><Avatar name={name} url={session?.user.profile.avatarUrl} size={43} style={styles.avatar} /></View>
         <View style={styles.chevronDown} />
-      </Pressable> : <View style={styles.iconButton} />}
+      </Pressable> : <View style={styles.iconButton} />)}
     </View>
     <View style={styles.searchRow}>
       <View style={styles.pill}>

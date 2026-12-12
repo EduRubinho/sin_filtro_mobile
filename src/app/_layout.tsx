@@ -15,12 +15,13 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { session } = useAuth();
-  // Redirige al destino permitido sin montar la ruta vacía `/` entre pantallas.
+  // Nombre de una ruta de este layout: expo-router la monta en el mismo render, sin pantalla vacía.
+  // `(tabs)` abre su primera pestaña (Mapa).
   const sessionDestination = !session
-    ? '/login'
+    ? 'login'
     : session.user.role === 'admin'
-      ? '/admin'
-      : session.user.profile.completed ? '/map' : '/onboarding';
+      ? 'admin'
+      : session.user.profile.completed ? '(tabs)' : 'onboarding';
 
   return (
     <>

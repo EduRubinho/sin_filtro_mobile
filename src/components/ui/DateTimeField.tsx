@@ -1,4 +1,4 @@
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStableSafeAreaInsets } from '../../hooks/useStableSafeAreaInsets';
@@ -15,12 +15,12 @@ export function DateTimeField({ label, value, onChange, minimumDate, disabled = 
   const date = validDate(value, minimumDate);
   const formatted = Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('es-PE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date) : 'Selecciona fecha y hora';
   const open = (nextMode: Mode) => { setPending(date); setMode(nextMode); };
-  const changed = (event: DateTimePickerEvent, selected?: Date) => {
-    if (event.type === 'dismissed' || !selected) { if (Platform.OS === 'android') setMode(null); return; }
+  // Android: elegir cierra el diálogo y guarda; iOS: la rueda solo actualiza hasta pulsar «Aceptar».
+  const changed = (_event: unknown, selected: Date) => {
     const next = mergePart(date, selected, mode ?? 'date');
     if (Platform.OS === 'android') { onChange(next.toISOString()); setMode(null); } else setPending(next);
   };
-  const picker = mode && <DateTimePicker value={Platform.OS === 'ios' ? pending : date} mode={mode} display={Platform.OS === 'ios' ? 'spinner' : 'default'} minimumDate={mode === 'date' ? minimumDate : undefined} onChange={changed} locale="es-PE" />;
+  const picker = mode && <DateTimePicker value={Platform.OS === 'ios' ? pending : date} mode={mode} display={Platform.OS === 'ios' ? 'spinner' : 'default'} minimumDate={mode === 'date' ? minimumDate : undefined} onValueChange={changed} onDismiss={() => { if (Platform.OS === 'android') setMode(null); }} locale="es-PE" />;
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><View style={styles.card}><Text style={styles.value}>{formatted}</Text><View style={styles.actions}>
     <Pressable accessibilityRole="button" disabled={disabled} onPress={() => open('date')} style={[styles.action, disabled && styles.disabled]}><Text style={styles.actionText}>Calendario</Text></Pressable>
     <Pressable accessibilityRole="button" disabled={disabled} onPress={() => open('time')} style={[styles.action, disabled && styles.disabled]}><Text style={styles.actionText}>Hora</Text></Pressable>
